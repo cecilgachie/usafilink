@@ -1,46 +1,54 @@
 import { create } from 'zustand'
-import type { Session } from '@supabase/supabase-js'
-import { supabase } from '@/lib/supabase'
 import type { Profile } from '@/types'
+import { SESSION_KEY, getTokens, onTokensChange, type Tokens } from '@/lib/api'
 import { fetchProfile } from './authApi'
 
 interface AuthState {
-  session: Session | null
+  session: Tokens | null
   profile: Profile | null
-  /** 'loading' until the first session check (and profile load) finishes */
+  /** 'loading' until the saved session (if any) has been checked and the profile loaded */
   status: 'loading' | 'ready'
   init: () => () => void
   refreshProfile: () => Promise<void>
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
-  session: null,
-  profile: null,
-  status: 'loading',
+export const useAuthStore = create<AuthState>((set) => {
+  let latest = 0
 
-  init: () => {
-    const load = async (session: Session | null) => {
-      if (!session) return set({ session: null, profile: null, status: 'ready' })
-      try {
-        const profile = await fetchProfile(session.user.id)
-        set({ session, profile, status: 'ready' })
-      } catch {
-        set({ session, profile: null, status: 'ready' })
-      }
+  const load = async () => {
+    const mine = ++latest
+    const session = getTokens()
+    if (!session) return set({ session: null, profile: null, status: 'ready' })
+
+    set({ session, status: 'loading' })
+    try {
+      const profile = await fetchProfile()
+      if (mine === latest) set({ profile, status: 'ready' })
+    } catch {
+      if (mine === latest) set({ profile: null, status: 'ready' })
     }
+  }
 
-    supabase.auth.getSession().then(({ data }) => load(data.session))
+  return {
+    session: null,
+    profile: null,
+    status: 'loading',
 
-    // Do not await Supabase calls inside this callback (it can deadlock the auth client).
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setTimeout(() => void load(session), 0)
-    })
-    return () => data.subscription.unsubscribe()
-  },
+    init: () => {
+      void load()
+      const stop = onTokensChange(() => void load())
+      // Signing in or out in another tab updates this one too.
+      const onStorage = (e: StorageEvent) => { if (e.key === SESSION_KEY) void load() }
+      window.addEventListener('storage', onStorage)
+      return () => {
+        stop()
+        window.removeEventListener('storage', onStorage)
+      }
+    },
 
-  refreshProfile: async () => {
-    const userId = get().session?.user.id
-    if (!userId) return
-    set({ profile: await fetchProfile(userId) })
-  },
-}))
+    refreshProfile: async () => {
+      if (!getTokens()) return
+      set({ profile: await fetchProfile() })
+    },
+  }
+})

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { supabase } from '@/lib/supabase'
+import { api } from '@/lib/api'
 import { env } from '@/lib/env'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { Market } from '@/types'
@@ -9,11 +9,6 @@ export function useMarket() {
   const marketId = useAuthStore((s) => s.profile?.market_id)
   return useQuery({
     queryKey: ['market', marketId ?? env.VITE_DEFAULT_MARKET],
-    queryFn: async (): Promise<Market> => {
-      const q = supabase.from('markets').select('*')
-      const { data, error } = await (marketId ? q.eq('id', marketId) : q.eq('code', env.VITE_DEFAULT_MARKET)).single()
-      if (error) throw error
-      return data as Market
-    },
+    queryFn: () => (marketId ? api<Market>('/me/market') : api<Market>(`/markets/${env.VITE_DEFAULT_MARKET}`, { auth: false })),
   })
 }

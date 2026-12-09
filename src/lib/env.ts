@@ -1,8 +1,7 @@
 import { z } from 'zod'
 
 const schema = z.object({
-  VITE_SUPABASE_URL: z.string().url(),
-  VITE_SUPABASE_ANON_KEY: z.string().min(20),
+  VITE_API_URL: z.string().url().transform((v) => v.replace(/\/+$/, '')),
   VITE_DEFAULT_MARKET: z.string().length(2).default('KE'),
 })
 
@@ -15,4 +14,4 @@ export const envError: string | null = parsed.success
 
 export const env = parsed.success
   ? parsed.data
-  : { VITE_SUPABASE_URL: 'http://localhost:54321', VITE_SUPABASE_ANON_KEY: 'missing-anon-key-placeholder', VITE_DEFAULT_MARKET: 'KE' }
+  : { VITE_API_URL: 'http://localhost:4000/api/v1', VITE_DEFAULT_MARKET: 'KE' }
