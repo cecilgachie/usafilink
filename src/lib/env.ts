@@ -8,9 +8,11 @@ const schema = z.object({
 
 const parsed = schema.safeParse(import.meta.env)
 
-if (!parsed.success) {
-  const missing = parsed.error.issues.map((i) => i.path.join('.')).join(', ')
-  throw new Error(`Missing or invalid environment variables: ${missing}. Copy .env.example to .env and fill it in.`)
-}
+/** Non-null when configuration is missing/invalid. The app shows a setup screen instead of crashing. */
+export const envError: string | null = parsed.success
+  ? null
+  : parsed.error.issues.map((i) => i.path.join('.')).join(', ')
 
-export const env = parsed.data
+export const env = parsed.success
+  ? parsed.data
+  : { VITE_SUPABASE_URL: 'http://localhost:54321', VITE_SUPABASE_ANON_KEY: 'missing-anon-key-placeholder', VITE_DEFAULT_MARKET: 'KE' }
