@@ -6,14 +6,15 @@ export interface SignUpInput {
   password: string
   fullName: string
   phone: string
+  accountType: 'customer' | 'provider'
 }
 
-export async function signUp({ email, password, fullName, phone }: SignUpInput) {
-  // The role is never sent: the server always creates new accounts as 'customer'.
+export async function signUp({ email, password, fullName, phone, accountType }: SignUpInput) {
+  // Only 'customer' or 'provider' is accepted. Admin accounts can never be created from here.
   const { session } = await api<{ session: Tokens | null }>('/auth/register', {
     method: 'POST',
     auth: false,
-    body: { email, password, fullName, phone },
+    body: { email, password, fullName, phone, accountType },
   })
   // A session only comes back when email confirmation is switched off.
   if (session) setTokens(session)

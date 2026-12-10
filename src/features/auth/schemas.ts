@@ -8,6 +8,7 @@ export const loginSchema = z.object({
 
 export const registerSchema = z
   .object({
+    accountType: z.enum(['customer', 'provider']),
     fullName: z.string().trim().min(2, 'Enter your full name'),
     email: z.string().email('Enter a valid email address'),
     phone: z.string().regex(KENYAN_PHONE_REGEX, 'Enter a Kenyan mobile number, e.g. 0712 345 678'),
