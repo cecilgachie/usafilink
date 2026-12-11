@@ -53,13 +53,14 @@ interface SendOptions { method?: string; body?: unknown; token?: string | null }
 
 async function send(path: string, { method = 'GET', body, token }: SendOptions): Promise<Response> {
   try {
+    const isForm = body instanceof FormData // the browser sets the multipart header itself
     return await fetch(`${env.VITE_API_URL}${path}`, {
       method,
       headers: {
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, 'NETWORK', 'Cannot reach the server. Check your connection and try again.')
@@ -101,8 +102,9 @@ interface ApiOptions {
   token?: string
 }
 
-/** Calls the Usafilink API and returns the `data` field of the response. */
-export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
+type Envelope = { data?: unknown; page?: number; pageSize?: number; total?: number; error?: { code?: string; message?: string; details?: unknown } }
+
+async function apiRaw(path: string, opts: ApiOptions): Promise<Envelope | null> {
   const { method, body, auth = true, token } = opts
   const accessToken = token ?? (auth ? getTokens()?.accessToken : null)
 
@@ -114,10 +116,24 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
     if (fresh) res = await send(path, { method, body, token: fresh })
   }
 
-  if (res.status === 204) return undefined as T
-  const json = (await res.json().catch(() => null)) as { data?: T; error?: { code?: string; message?: string; details?: unknown } } | null
+  if (res.status === 204) return null
+  const json = (await res.json().catch(() => null)) as Envelope | null
   if (!res.ok) {
     throw new ApiError(res.status, json?.error?.code ?? 'ERROR', json?.error?.message ?? 'Something went wrong. Try again.', json?.error?.details)
   }
+  return json
+}
+
+/** Calls the Usafilink API and returns the `data` field of the response. */
+export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
+  const json = await apiRaw(path, opts)
   return json?.data as T
+}
+
+export interface Paged<T> { data: T[]; page: number; pageSize: number; total: number }
+
+/** For list endpoints that return paging details alongside the rows. */
+export async function apiPaged<T>(path: string, opts: ApiOptions = {}): Promise<Paged<T>> {
+  const json = await apiRaw(path, opts)
+  return { data: (json?.data as T[] | undefined) ?? [], page: json?.page ?? 1, pageSize: json?.pageSize ?? 25, total: json?.total ?? 0 }
 }
