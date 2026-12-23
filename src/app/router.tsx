@@ -16,6 +16,14 @@ const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'))
 const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('@/features/auth/pages/ResetPasswordPage'))
 const CustomerHomePage = lazy(() => import('@/features/customer/CustomerHomePage'))
+const ProviderListPage = lazy(() => import('@/features/customer/pages/ProviderListPage'))
+const ProviderDetailPage = lazy(() => import('@/features/customer/pages/ProviderDetailPage'))
+const BookingFormPage = lazy(() => import('@/features/customer/pages/BookingFormPage'))
+const BookingConfirmationPage = lazy(() => import('@/features/customer/pages/BookingConfirmationPage'))
+const BookingListPage = lazy(() => import('@/features/customer/pages/BookingListPage'))
+const BookingDetailPage = lazy(() => import('@/features/customer/pages/BookingDetailPage'))
+const CirclePage = lazy(() => import('@/features/customer/pages/CirclePage'))
+const PreferencesPage = lazy(() => import('@/features/customer/pages/PreferencesPage'))
 const ProviderDashboard = lazy(() => import('@/features/provider/pages/ProviderDashboard'))
 const ProviderOnboarding = lazy(() => import('@/features/provider/pages/ProviderOnboarding'))
 const ProviderProfile = lazy(() => import('@/features/provider/pages/ProviderProfile'))
@@ -58,7 +66,20 @@ export const router = createBrowserRouter([
       {
         element: <AppShell />,
         children: [
-          { element: <RequireRole roles={['customer']} />, children: [{ path: 'customer', element: lazyEl(<CustomerHomePage />) }] },
+          {
+            element: <RequireRole roles={['customer']} />,
+            children: [
+              { path: 'customer', element: lazyEl(<CustomerHomePage />) },
+              { path: 'customer/services/:slug', element: lazyEl(<ProviderListPage />) },
+              { path: 'customer/providers/:id', element: lazyEl(<ProviderDetailPage />) },
+              { path: 'customer/book/:providerId', element: lazyEl(<BookingFormPage />) },
+              { path: 'customer/bookings', element: lazyEl(<BookingListPage />) },
+              { path: 'customer/bookings/:id', element: lazyEl(<BookingDetailPage />) },
+              { path: 'customer/bookings/:id/confirmed', element: lazyEl(<BookingConfirmationPage />) },
+              { path: 'customer/circle', element: lazyEl(<CirclePage />) },
+              { path: 'customer/preferences', element: lazyEl(<PreferencesPage />) },
+            ],
+          },
         ],
       },
       {
@@ -93,6 +114,7 @@ export const router = createBrowserRouter([
               { path: 'requests', element: lazyEl(<ProviderBookings view="requests" />) },
               { path: 'bookings', element: lazyEl(<ProviderBookings view="bookings" />) },
               { path: 'earnings', element: lazyEl(<ProviderEarnings />) },
+
               { path: 'reviews', element: <ComingSoon title="Reviews" body="Ratings and feedback from your customers will appear here once bookings are live." /> },
               { path: 'notifications', element: <ComingSoon title="Notifications" body="You will see booking requests, reminders and updates from our team here." /> },
               { path: 'settings', element: <ComingSoon title="Settings" body="Account and notification preferences will be available here." /> },
